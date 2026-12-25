@@ -40,10 +40,20 @@ def create_test_chain(folder, openssl):
     pki("genrsa", "-out", "ca.key", "2048")
     pki("req", "-x509", "-new", "-key", "ca.key", "-sha256", "-days", "90",
         "-subj", "/CN=TestCA", "-out", "ca.pem")
-    pki("genrsa", "-out", "server.key", "2048")
+    # Use a P-384 issuer and a P-256 TLS key, as on bhashitva.org.
+    pki("ecparam", "-name", "secp384r1", "-genkey", "-noout", "-out", "issuer.key")
+    pki("req", "-new", "-key", "issuer.key", "-subj", "/CN=TestIssuer", "-out", "issuer.csr")
+    (folder / "issuer.ext").write_bytes(
+        b"basicConstraints=critical,CA:TRUE,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\n"
+        b"subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid\n")
+    pki("x509", "-req", "-in", "issuer.csr", "-CA", "ca.pem", "-CAkey", "ca.key",
+        "-CAcreateserial", "-out", "issuer.pem", "-days", "60", "-sha256", "-extfile", "issuer.ext")
+    pki("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", "server.key")
     pki("req", "-new", "-key", "server.key", "-subj", "/CN=localhost", "-out", "server.csr")
     (folder / "server.ext").write_bytes(
         b"basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n"
         b"extendedKeyUsage=serverAuth\nsubjectAltName=DNS:localhost,DNS:api.example.test,IP:127.0.0.1\n")
-    pki("x509", "-req", "-in", "server.csr", "-CA", "ca.pem", "-CAkey", "ca.key",
-        "-CAcreateserial", "-out", "server.pem", "-days", "12", "-sha256", "-extfile", "server.ext")
+    pki("x509", "-req", "-in", "server.csr", "-CA", "issuer.pem", "-CAkey", "issuer.key",
+        "-CAcreateserial", "-out", "server.pem", "-days", "12", "-sha384", "-extfile", "server.ext")
+    pki("verify", "-CAfile", "ca.pem", "-untrusted", "issuer.pem", "-verify_hostname", "localhost", "server.pem")
+    (folder / "chain.pem").write_bytes((folder / "server.pem").read_bytes() + (folder / "issuer.pem").read_bytes())

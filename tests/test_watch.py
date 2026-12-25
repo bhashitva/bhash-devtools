@@ -51,7 +51,7 @@ class WatchTests(unittest.TestCase):
         expiry = datetime.fromtimestamp(ssl.cert_time_to_seconds(
             ssl._ssl._test_decode_cert(str(self.folder / path))["notAfter"]), timezone.utc)
         for row in rows:
-            self.assertEqual(row["issuer"], "CN=TestCA")
+            self.assertEqual(row["issuer"], "CN=TestIssuer")
             self.assertEqual(row["expires_at"], expiry.strftime("%Y-%m-%dT%H:%M:%SZ"))
             self.assertEqual(row["days_remaining"], 12)
             self.assertEqual(row["status"], "warning")
@@ -80,7 +80,7 @@ class WatchTests(unittest.TestCase):
     def test_tls(self):
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version = ssl.TLSVersion.TLSv1_3
-        context.load_cert_chain(self.folder / "server.pem", self.folder / "server.key")
+        context.load_cert_chain(self.folder / "chain.pem", self.folder / "server.key")
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             listener.listen()
@@ -107,7 +107,7 @@ class WatchTests(unittest.TestCase):
             thread = threading.Thread(target=serve, daemon=True)
             thread.start()
             row = self.rows(0, "--days", "7", "--ca", "ca.pem", endpoint)[0]
-            self.assertEqual((row["type"], row["status"], row["issuer"]), ("tls", "ok", "CN=TestCA"))
+            self.assertEqual((row["type"], row["status"], row["issuer"]), ("tls", "ok", "CN=TestIssuer"))
             self.assertIn("मेल नहीं", self.watch(2, "--ca", "ca.pem", "--name", "bad.test", endpoint))
             self.assertIn("TLS", self.watch(2, "--ca", "server.pem", endpoint))
             self.rows(0, "--days", "7", "--ca", "ca.pem", f"LOCALHOST:{port}")

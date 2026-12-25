@@ -1,5 +1,9 @@
 ## Bhash Devtools @VERSION@
 
+`cert-watch` और `api-check` अब P-384 जारीकर्ता के SHA-384 वाले ECDSA हस्ताक्षर सत्यापित करते हैं। इससे `bhashitva.org` जैसे सर्वर की प्रमाणपत्र शृंखला जाँची जा सकती है।
+
+Both tools now verify ECDSA certificate signatures from P-384 issuers using SHA-384, including the chain served by `bhashitva.org`.
+
 Windows और Linux पर `cert-watch` और `api-check` अब डिफ़ॉल्ट रूप से सिस्टम का DNS रिज़ॉल्वर इस्तेमाल करते हैं। अपना TCP DNS रिज़ॉल्वर चुनने के लिए `--dns IP:PORT` दें।
 
 `cert-watch bhashitva.org` and `api-check https://bhashitva.org/` now use the system resolver by default on Windows and Linux. Use `--dns IP:PORT` to select a specific TCP DNS resolver. The Linux builds of these two tools use glibc.

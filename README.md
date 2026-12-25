@@ -31,7 +31,7 @@ python build.py
 
 Windows पर `.\build\api-check.exe --help` जैसे आदेश चलाएँ। केवल एक उपकरण बनाने के लिए `python build.py` के बाद उसका नाम दें, जैसे `python build.py api-check`।
 
-पहली बार बिल्ड करने पर स्क्रिप्ट Bhash 0.34.0 का JAR डाउनलोड करके उसका SHA-256 जाँचती है। यह BhashOpenSSL के [निर्धारित संस्करण](https://github.com/bhashitva/bhash-openssl/tree/d8b0f87df239db8289e7a16616e0f5e11b34ae51) को `.openssl/` में लाती है और उसके Bhash स्रोत के साथ पाँचों उपकरणों को कंपाइल करती है।
+पहली बार बिल्ड करने पर स्क्रिप्ट Bhash 0.34.0 का JAR डाउनलोड करके उसका SHA-256 जाँचती है। यह BhashOpenSSL के [निर्धारित संस्करण](https://github.com/bhashitva/bhash-openssl/tree/fd5bedf507dcc62a4ec9865934bf082f1b37baf1) को `.openssl/` में लाती है और उसके Bhash स्रोत के साथ पाँचों उपकरणों को कंपाइल करती है।
 
 ## प्रमाणपत्र प्रहरी
 
@@ -46,6 +46,8 @@ Windows पर `.\build\api-check.exe --help` जैसे आदेश चल�
 ```
 
 हर `--file` के साथ एक PEM या DER प्रमाणपत्र दें। फ़ाइल की जाँच में संरचना और वैधता की तारीखें पढ़ी जाती हैं। सर्वर की जाँच में BhashOpenSSL TLS 1.3 के दौरान प्रमाणपत्र की शृंखला और DNS नाम या IP पता सत्यापित करता है।
+
+`cert-watch` और `api-check` दोनों P-384 जारीकर्ता के SHA-384 वाले ECDSA हस्ताक्षर सत्यापित करते हैं। सर्वर की कुंजी P-256 भी हो सकती है।
 
 ### सर्वर जाँचें
 

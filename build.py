@@ -21,7 +21,7 @@ APPS = {
 NETWORK_APPS = ("cert-watch", "api-check")
 BUILD = ROOT / "build"
 LIB = ROOT / ".openssl"
-REVISION = "d8b0f87df239db8289e7a16616e0f5e11b34ae51"
+REVISION = "fd5bedf507dcc62a4ec9865934bf082f1b37baf1"
 COMPILER = "https://github.com/bhashitva/bhash/releases/download/bhash-0.34.0/bhash-compiler-0.34.0.jar"
 SHA256 = "8f8ac2799220962dd55eabb91758217dbcefbf3777faa687d13be6e53190799b"
 

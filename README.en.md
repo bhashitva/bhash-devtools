@@ -25,13 +25,15 @@ python build.py
 
 To build a single app, pass its name, for example `python build.py api-check`. On Windows use commands such as `.\build\api-check.exe --help`. For a UTF-8 console use `chcp 65001` first.
 
-The build fetches a clean checkout of [BhashOpenSSL d8b0f87](https://github.com/bhashitva/bhash-openssl/tree/d8b0f87df239db8289e7a16616e0f5e11b34ae51) into `.openssl/` and verifies the SHA-256 of the Bhash 0.34.0 compiler. Set `BHASH_COMPILER_JAR` to use a local copy. Set `CC` on Linux to override `clang-18`. Windows defaults to `C:\Program Files\LLVM\bin` and the newest installed Windows SDK. Override those paths with `BHASH_LLVM_BIN` and `BHASH_WINDOWS_SDK_UM_LIB`.
+The build fetches a clean checkout of [BhashOpenSSL fd5bedf](https://github.com/bhashitva/bhash-openssl/tree/fd5bedf507dcc62a4ec9865934bf082f1b37baf1) into `.openssl/` and verifies the SHA-256 of the Bhash 0.34.0 compiler. Set `BHASH_COMPILER_JAR` to use a local copy. Set `CC` on Linux to override `clang-18`. Windows defaults to `C:\Program Files\LLVM\bin` and the newest installed Windows SDK. Override those paths with `BHASH_LLVM_BIN` and `BHASH_WINDOWS_SDK_UM_LIB`.
 
 The scalar backend uses byte buffers. The build generates Bhash functions for the UTF-8 strings in each application's `messages.json`. The pin matters because the applications use BhashOpenSSL's internal certificate, TLS, digest and file-encryption routines.
 
 ## Certificate Watch · प्रमाणपत्र प्रहरी
 
 Check X.509 files and TLS 1.3 endpoints in one batch. [watch.bhash](apps/cert-watch/watch.bhash) handles the CLI and batches, [certificate.bhash](apps/cert-watch/certificate.bhash) handles inspection and TLS, and [report.bhash](apps/cert-watch/report.bhash) formats the output.
+
+Both `cert-watch` and `api-check` verify ECDSA certificates signed by P-384 issuers with SHA-384, including chains with a P-256 server key.
 
 ### Usage
 
@@ -155,7 +157,7 @@ For automation, use `--pass-file FILE` with a private file containing the passph
 ./build/secure-share encrypt report.zip --out report.bhgcm --pass-file private.txt --json
 ```
 
-The [BhashOpenSSL BHGCM001 format](https://github.com/bhashitva/bhash-openssl/blob/d8b0f87df239db8289e7a16616e0f5e11b34ae51/README.md#encrypting-files) uses AES-256-GCM and PBKDF2-HMAC-SHA256. Each encryption uses 600,000 iterations, a fresh 16-byte salt and a fresh 12-byte nonce. The 40-byte authenticated header and 16-byte tag add 56 bytes to the input size. The [Bhash implementation](apps/secure-share/share.bhash) streams the input in 16 KiB blocks.
+The [BhashOpenSSL BHGCM001 format](https://github.com/bhashitva/bhash-openssl/blob/fd5bedf507dcc62a4ec9865934bf082f1b37baf1/README.md#encrypting-files) uses AES-256-GCM and PBKDF2-HMAC-SHA256. Each encryption uses 600,000 iterations, a fresh 16-byte salt and a fresh 12-byte nonce. The 40-byte authenticated header and 16-byte tag add 56 bytes to the input size. The [Bhash implementation](apps/secure-share/share.bhash) streams the input in 16 KiB blocks.
 
 `--json` returns a single UTF-8 object containing `status` (`encrypted`, `decrypted` or `error`), `format` and a Hindi `message`. Invalid arguments produce a usage diagnostic on stderr.
 
