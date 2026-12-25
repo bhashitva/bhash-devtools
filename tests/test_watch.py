@@ -110,9 +110,9 @@ class WatchTests(unittest.TestCase):
             self.assertEqual((row["type"], row["status"], row["issuer"]), ("tls", "ok", "CN=TestCA"))
             self.assertIn("मेल नहीं", self.watch(2, "--ca", "ca.pem", "--name", "bad.test", endpoint))
             self.assertIn("TLS", self.watch(2, "--ca", "server.pem", endpoint))
-            self.rows(0, "--ca", "ca.pem", f"LOCALHOST:{port}")
+            self.rows(0, "--days", "7", "--ca", "ca.pem", f"LOCALHOST:{port}")
             with tcp_dns() as resolver:
-                self.rows(0, "--ca", "ca.pem", "--dns", resolver, f"api.example.test:{port}")
+                self.rows(0, "--days", "7", "--ca", "ca.pem", "--dns", resolver, f"api.example.test:{port}")
             thread.join(timeout=5)
             self.assertFalse(thread.is_alive())
             self.assertEqual(names[-2:], ["LOCALHOST", "api.example.test"])
