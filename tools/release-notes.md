@@ -1,5 +1,9 @@
 ## Bhash Devtools @VERSION@
 
+Windows और Linux पर `cert-watch` और `api-check` अब डिफ़ॉल्ट रूप से सिस्टम का DNS रिज़ॉल्वर इस्तेमाल करते हैं। अपना TCP DNS रिज़ॉल्वर चुनने के लिए `--dns IP:PORT` दें।
+
+`cert-watch bhashitva.org` and `api-check https://bhashitva.org/` now use the system resolver by default on Windows and Linux. Use `--dns IP:PORT` to select a specific TCP DNS resolver. The Linux builds of these two tools use glibc.
+
 इस रिलीज़ में पाँचों उपकरण एक साथ मिलते हैं। अपने सिस्टम के लिए फ़ाइल डाउनलोड करें, उसे खोलें और निकाली गई निर्देशिका में `QUICKSTART.md` पढ़ें।
 
 Download the archive for your system and open `QUICKSTART.md` in the extracted directory. Each archive includes all five native x86-64 tools. No build step is required.

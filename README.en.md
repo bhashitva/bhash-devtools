@@ -6,7 +6,7 @@ Native Bhash command-line tools built with BhashOpenSSL. The executables run wit
 
 ## Download
 
-Get the [latest Windows or Linux x86-64 archive](https://github.com/bhashitva/bhash-devtools/releases/latest). Extract it and open `QUICKSTART.md` for examples. Both archives contain all five executables.
+Get the [latest Windows or Linux x86-64 archive](https://github.com/bhashitva/bhash-devtools/releases/latest). Extract it and open `QUICKSTART.md` for examples. Both archives contain all five executables. On Linux, `cert-watch` and `api-check` use glibc for system name resolution.
 
 ## Build from source
 
@@ -38,11 +38,12 @@ Check X.509 files and TLS 1.3 endpoints in one batch. [watch.bhash](apps/cert-wa
 ```sh
 ./build/cert-watch --days 7 --file server.pem --file server.der
 ./build/cert-watch --ca ca.pem --name server.example.test 127.0.0.1:4433
+./build/cert-watch bhashitva.org
 ./build/cert-watch --json --dns 192.0.2.53:53 example.com api.example.com:8443
 ```
 
 - Supply one PEM or DER certificate per `--file`. File inspection checks the certificate structure and dates only. TLS checks verify the chain and SAN before reporting the leaf certificate.
-- Use `HOST[:PORT]`, `IPv4[:PORT]` or `[IPv6]:PORT`. The default port is 443. For DNS names other than `localhost`, replace the example resolver with a reachable TCP DNS resolver using `--dns IP:PORT`.
+- Use `HOST[:PORT]`, `IPv4[:PORT]` or `[IPv6]:PORT`. The default port is 443. Hostnames use the system resolver by default. To override it with a TCP DNS resolver, pass `--dns IP:PORT` and replace the example address with your resolver's address.
 - `--ca` selects a PEM CA bundle. Otherwise the BhashOpenSSL default trust store applies. `--name` overrides both SNI and the expected DNS identity for every endpoint. Options apply to the entire batch.
 - The default warning window is 30 days. `--days N` accepts 0 through 99999999. A certificate expiring within N × 24 hours, including the exact boundary, triggers a warning. Remaining days round up. Zero disables advance warnings.
 
@@ -115,11 +116,11 @@ Send one HTTP/1.1 request over verified TLS 1.3 and check the response in a scri
 ./build/api-check https://127.0.0.1:8443/health --ca ca.pem --name api.example.test
 ```
 
-- Use an HTTPS URL with an ASCII, percent-encoded path and optional query. The default port is 443. For DNS names other than `localhost`, supply a TCP resolver with `--dns IP:PORT`. Use `--ca FILE` for a PEM trust bundle or the BhashOpenSSL default trust store. `--name HOST` sets the expected DNS name, SNI and HTTP Host for a connection to a specific address.
+- Use an HTTPS URL with an ASCII, percent-encoded path and optional query. The default port is 443. Hostnames use the system resolver by default. Pass `--dns IP:PORT` to use a specific TCP DNS resolver. Use `--ca FILE` for a PEM trust bundle or the BhashOpenSSL default trust store. `--name HOST` sets the expected DNS name, SNI and HTTP Host for a connection to a specific address.
 - The default method is GET. `--data TEXT` or `--data-file FILE` selects POST unless you specify `--method`. Supported methods are GET, HEAD, POST, PUT, PATCH and DELETE. Repeat `--header "Name: value"` for extra headers. The client manages Host and framing headers.
 - For mutual TLS, supply both `--cert FILE` and `--key FILE` with a PEM client certificate and its matching unencrypted private key.
 - The default success condition is any 2xx status. `--expect CODE` sets one expected status from 200 to 599. `--contains TEXT` adds a case-sensitive byte match on the response body. Redirects are returned as received.
-- The TCP, TLS and HTTP exchange has a shared 15-second deadline. Set `--timeout SECONDS` from 1 to 300. DNS resolution uses the library's separate timeout. Request and decoded response bodies are limited to 1 MiB each. The client handles Content-Length, chunked transfer and bodies terminated by TLS close_notify.
+- The TCP, TLS and HTTP exchange has a shared 15-second deadline. Set `--timeout SECONDS` from 1 to 300. Name resolution runs first and uses the system resolver's own timing or a separate 15-second deadline with `--dns`. Request and decoded response bodies are limited to 1 MiB each. The client handles Content-Length, chunked transfer and bodies terminated by TLS close_notify.
 
 By default stdout contains the HTTP status line, response headers and body with any chunk framing removed. Stderr carries the Hindi diagnostic. For machine-readable output, `--json` emits one object with `status`, `elapsed_ms` and `message`. Completed responses also include `http_status`, `body_bytes` and `body_base64` for binary-safe inspection.
 

@@ -18,6 +18,7 @@ APPS = {
     "secure-share": "साझाचलाओ",
     "dev-cert": "प्रबंधकचलाओ",
 }
+NETWORK_APPS = ("cert-watch", "api-check")
 BUILD = ROOT / "build"
 LIB = ROOT / ".openssl"
 REVISION = "d8b0f87df239db8289e7a16616e0f5e11b34ae51"
@@ -67,13 +68,35 @@ def messages(app):
     return path
 
 
+def resolver_emitter():
+    # Add one native primitive to a build-local copy of the pinned emitter.
+    # The upstream checkout stays clean, and non-network apps stay freestanding.
+    source = (LIB / "tools/EmitStatic.java").read_text(encoding="utf-8")
+    marker = "        var seen = new HashSet<Integer>();"
+    if source.count(marker) != 1:
+        sys.exit("Unsupported BhashOpenSSL emitter layout")
+    binding = r'''        output.append("declare i64 @bhash_system_resolve(i64, i64, i64, i64)\n");
+        primitives.put("प्रणालीपतासूची", """
+            i64 (i64 %name, i64 %port, i64 %dest, i64 %capacity) {
+              %count = call i64 @bhash_system_resolve(i64 %name, i64 %port, i64 %dest, i64 %capacity)
+              ret i64 %count
+            }
+            """);
+'''
+    path = BUILD / "EmitStatic.java"
+    path.write_text(source.replace(marker, binding + marker), encoding="utf-8")
+    return path
+
+
 def compile_bhash(jar, windows, name):
     app = ROOT / "apps" / name
     entry = APPS[name]
     sources = []
     for manifest in ("library_sources.txt", "pki_sources.txt"):
         sources.extend(LIB / line for line in (LIB / "src" / manifest).read_text().splitlines() if line)
-    if name in ("cert-watch", "api-check"):
+    emitter = LIB / "tools/EmitStatic.java"
+    if name in NETWORK_APPS:
+        emitter = resolver_emitter()
         sources.append(ROOT / "apps/shared/tls.bhash")
     if name == "secure-share":
         sources.append(app / "platform" / ("windows.bhash" if windows else "linux.bhash"))
@@ -92,7 +115,7 @@ def compile_bhash(jar, windows, name):
     else:
         exports = BUILD / f"{name}-exports.txt"
         exports.write_text(f"bhash_cli_main = {entry}(पूर्णांक, पूर्णांक) -> पूर्णांक\n", encoding="utf-8")
-    run("java", "-Dfile.encoding=UTF-8", "--class-path", jar, LIB / "tools/EmitStatic.java",
+    run("java", "-Dfile.encoding=UTF-8", "--class-path", jar, emitter,
         ",".join(str(path) for path in sources), exports, BUILD / f"{name}.ll", *target, cwd=LIB)
 
 
@@ -113,11 +136,26 @@ def link(windows, name):
     obj = BUILD / f"{name}.o"
     run(clang, "--target=" + target, "-O2", "-ffunction-sections", "-mllvm",
         "-disable-loop-idiom-all", "-c", BUILD / f"{name}.ll", "-o", obj)
+    objects = [obj]
+    if name in NETWORK_APPS:
+        resolver = BUILD / "system_dns.o"
+        flags = ["-std=c17", "-O2", "-Wall", "-Wextra", "-Werror"]
+        if windows:
+            include = Path(sdk).parents[3] / "Include" / Path(sdk).parents[1].name
+            flags += ["-ffreestanding", "-fno-stack-protector"]
+            for part in ("um", "shared", "ucrt"):
+                flags += ["-isystem", include / part]
+        else:
+            flags += ["-D_POSIX_C_SOURCE=200112L"]
+        run(clang, "--target=" + target, *flags, "-c", ROOT / "apps/shared/system_dns.c", "-o", resolver)
+        objects.append(resolver)
     if windows:
         run(clang.with_name("lld-link.exe"), "/nodefaultlib", "/machine:x64", "/subsystem:console",
-            "/opt:ref", "/entry:bhash_windows_start", f"/out:build/{name}.exe", obj,
+            "/opt:ref", "/entry:bhash_windows_start", f"/out:build/{name}.exe", *objects,
             "/libpath:" + str(sdk), "kernel32.lib", "bcrypt.lib", "ws2_32.lib",
             "advapi32.lib", "crypt32.lib", "shell32.lib")
+    elif name in NETWORK_APPS:
+        run(clang, "--target=" + target, LIB / "tools/linux_syscall.S", *objects, "-o", BUILD / name)
     else:
         run(clang, "--target=" + target, "-nostdlib", "-static", LIB / "tools/pki_start.S",
             LIB / "tools/linux_syscall.S", obj, "-o", BUILD / name)

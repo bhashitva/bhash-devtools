@@ -12,7 +12,7 @@ import threading
 import time
 import unittest
 
-from tls_fixture import create_test_chain
+from tls_fixture import create_test_chain, tcp_dns
 
 ROOT = Path(__file__).resolve().parents[1]
 CLIENT = ROOT / "build" / ("api-check.exe" if sys.platform == "win32" else "api-check")
@@ -35,7 +35,7 @@ class ApiCheckTests(unittest.TestCase):
         self.assertEqual(result.returncode, code, result.stderr.decode() + repr(result.stdout[:300]))
         return result
 
-    def exchange(self, code, reply, *args, path="/health?x=1", raw=False, delay=0):
+    def exchange(self, code, reply, *args, path="/health?x=1", raw=False, delay=0, host="127.0.0.1"):
         received = []
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
@@ -76,7 +76,7 @@ class ApiCheckTests(unittest.TestCase):
             thread = threading.Thread(target=serve, daemon=True)
             thread.start()
             options = [] if raw else ["--json"]
-            result = self.client(code, f"https://127.0.0.1:{port}{path}", "--ca", "ca.pem", *options, *args)
+            result = self.client(code, f"https://{host}:{port}{path}", "--ca", "ca.pem", *options, *args)
             thread.join(timeout=12)
             self.assertFalse(thread.is_alive())
         if raw:
@@ -91,6 +91,14 @@ class ApiCheckTests(unittest.TestCase):
         else:
             self.assertEqual(record["status"], "error")
         return record, received
+
+    def test_resolvers(self):
+        reply = [b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"]
+        _, received = self.exchange(0, reply, host="LOCALHOST")
+        self.assertIn(b"Host: LOCALHOST:", received[0][0])
+        with tcp_dns() as resolver:
+            _, received = self.exchange(0, reply, "--dns", resolver, host="api.example.test")
+        self.assertIn(b"Host: api.example.test:", received[0][0])
 
     def test_get_and_assertions(self):
         reply = [b"HTTP/1.1 200 OK\r\nContent-Length: 7\r", b"\n\r\nready", b"\x00\xff"]
@@ -144,8 +152,8 @@ class ApiCheckTests(unittest.TestCase):
         self.assertFalse(received)
         record, _ = self.exchange(2, [], "--timeout", "1", delay=1.4)
         self.assertIn("समय सीमा", record["message"])
-        record = json.loads(self.client(2, "https://example.test/path", "--json").stdout)
-        self.assertIn("--dns", record["message"])
+        record = json.loads(self.client(2, "https://example.invalid/path", "--json").stdout)
+        self.assertIn("DNS", record["message"])
 
     def test_usage(self):
         self.assertIn("एपीआई जाँच", self.client(0, "--help").stdout.decode())

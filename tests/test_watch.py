@@ -11,7 +11,7 @@ import tempfile
 import threading
 import unittest
 
-from tls_fixture import create_test_chain
+from tls_fixture import create_test_chain, tcp_dns
 
 ROOT = Path(__file__).resolve().parents[1]
 WATCH = ROOT / "build" / ("cert-watch.exe" if sys.platform == "win32" else "cert-watch")
@@ -63,7 +63,7 @@ class WatchTests(unittest.TestCase):
         rows = self.rows(2, "--file", "broken.pem", "--file", 'missing"file', "--file", "server.der")
         self.assertEqual([r["status"] for r in rows], ["error", "error", "warning"])
         self.assertEqual(rows[1]["target"], 'missing"file')
-        self.assertIn("--dns", self.watch(2, "example.test"))
+        self.assertIn("DNS", self.watch(2, "example.invalid"))
 
     def test_validity(self):
         # Inspect the dates of a local DER file independently of its signature.
@@ -85,10 +85,13 @@ class WatchTests(unittest.TestCase):
             listener.bind(("127.0.0.1", 0))
             listener.listen()
             listener.settimeout(25)
-            endpoint = "127.0.0.1:" + str(listener.getsockname()[1])
+            port = listener.getsockname()[1]
+            endpoint = f"127.0.0.1:{port}"
+            names = []
+            context.set_servername_callback(lambda tls, name, ctx: names.append(name))
 
             def serve():
-                for _ in range(3):
+                for _ in range(5):
                     try:
                         connection, _ = listener.accept()
                     except OSError:
@@ -107,8 +110,12 @@ class WatchTests(unittest.TestCase):
             self.assertEqual((row["type"], row["status"], row["issuer"]), ("tls", "ok", "CN=TestCA"))
             self.assertIn("मेल नहीं", self.watch(2, "--ca", "ca.pem", "--name", "bad.test", endpoint))
             self.assertIn("TLS", self.watch(2, "--ca", "server.pem", endpoint))
+            self.rows(0, "--ca", "ca.pem", f"LOCALHOST:{port}")
+            with tcp_dns() as resolver:
+                self.rows(0, "--ca", "ca.pem", "--dns", resolver, f"api.example.test:{port}")
             thread.join(timeout=5)
             self.assertFalse(thread.is_alive())
+            self.assertEqual(names[-2:], ["LOCALHOST", "api.example.test"])
 
 
 if __name__ == "__main__":

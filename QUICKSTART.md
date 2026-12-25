@@ -4,7 +4,7 @@
 
 Linux x86-64 पर `.tar.gz` फ़ाइल खोलें। Windows x86-64 पर ZIP फ़ाइल खोलें। निकाली गई निर्देशिका में टर्मिनल खोलें। पाँचों उपकरण सीधे चलते हैं।
 
-Extract the Linux x86-64 tarball or Windows x86-64 ZIP. Open a terminal in the extracted directory. All five tools run directly without a compiler or runtime installation.
+Extract the Linux x86-64 tarball or Windows x86-64 ZIP. Open a terminal in the extracted directory. On Linux, `cert-watch` and `api-check` use the system's glibc.
 
 **Linux**
 
@@ -25,6 +25,17 @@ chcp 65001
 .\api-check.exe --help
 .\secure-share.exe --help
 .\dev-cert.exe --help
+```
+
+## वेबसाइट जाँचें · Check a website
+
+`cert-watch` और `api-check` डिफ़ॉल्ट रूप से सिस्टम का DNS रिज़ॉल्वर इस्तेमाल करते हैं। अपना TCP DNS रिज़ॉल्वर चुनने के लिए `--dns IP:PORT` दें।
+
+Both tools use the system resolver by default. Pass `--dns IP:PORT` to select a TCP DNS resolver.
+
+```sh
+./cert-watch bhashitva.org
+./api-check https://bhashitva.org/
 ```
 
 ## स्थानीय उदाहरण · Local example
