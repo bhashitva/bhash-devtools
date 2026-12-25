@@ -16,6 +16,7 @@ APPS = {
     "release-sign": "मुहरचलाओ",
     "api-check": "एपीआईचलाओ",
     "secure-share": "साझाचलाओ",
+    "dev-cert": "प्रबंधकचलाओ",
 }
 BUILD = ROOT / "build"
 LIB = ROOT / ".openssl"

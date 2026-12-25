@@ -16,6 +16,7 @@ python build.py
 ./build/release-sign --help
 ./build/api-check --help
 ./build/secure-share --help
+./build/dev-cert --help
 ```
 
 To build a single app, pass its name, for example `python build.py api-check`. On Windows use commands such as `.\build\api-check.exe --help`. For a UTF-8 console use `chcp 65001` first.
@@ -112,6 +113,7 @@ Send one HTTP/1.1 request over verified TLS 1.3 and check the response in a scri
 
 - Use an HTTPS URL with an ASCII, percent-encoded path and optional query. The default port is 443. For DNS names other than `localhost`, supply a TCP resolver with `--dns IP:PORT`. Use `--ca FILE` for a PEM trust bundle or the BhashOpenSSL default trust store. `--name HOST` sets the expected DNS name, SNI and HTTP Host for a connection to a specific address.
 - The default method is GET. `--data TEXT` or `--data-file FILE` selects POST unless you specify `--method`. Supported methods are GET, HEAD, POST, PUT, PATCH and DELETE. Repeat `--header "Name: value"` for extra headers. The client manages Host and framing headers.
+- For mutual TLS, supply both `--cert FILE` and `--key FILE` with a PEM client certificate and its matching unencrypted private key.
 - The default success condition is any 2xx status. `--expect CODE` sets one expected status from 200 to 599. `--contains TEXT` adds a case-sensitive byte match on the response body. Redirects are returned as received.
 - The TCP, TLS and HTTP exchange has a shared 15-second deadline. Set `--timeout SECONDS` from 1 to 300. DNS resolution uses the library's separate timeout. Request and decoded response bodies are limited to 1 MiB each. The client handles Content-Length, chunked transfer and bodies terminated by TLS close_notify.
 
@@ -160,3 +162,38 @@ The [BhashOpenSSL BHGCM001 format](https://github.com/bhashitva/bhash-openssl/bl
 | 3 | Invalid arguments |
 
 Run `python tests/test_secure_share.py` after building. The suite covers round trips, a known-answer fixture, tampering, wrong passphrases and existing destinations. CI also encrypts a public test payload on each operating system and compares the decrypted bytes on the other.
+
+## Development Certificate Manager · स्थानीय प्रमाणपत्र प्रबंधक
+
+`dev-cert` creates a private development CA and issues separate TLS server and client identities. Use `python build.py dev-cert` to build the manager alone. The examples below use the ignored `build/` directory for local keys.
+
+```sh
+./build/dev-cert init --dir build/dev-ca
+./build/dev-cert server localhost --dir build/dev-ca --dns api.example.test
+./build/dev-cert client alice --dir build/dev-ca
+./build/dev-cert verify localhost --dir build/dev-ca --json
+./build/dev-cert renew localhost --dir build/dev-ca --days 60
+```
+
+- `init` requires a new directory and creates `ca.pem` and `ca.key`. The CA has a path length of zero. Trust `ca.pem` explicitly in local development tools. Keep the unencrypted PEM private keys in the private directory. The manager leaves the system trust store unchanged.
+- Each identity gets a new RSA-2048 key in `NAME.key` and a SHA-256-signed certificate in `NAME.pem`. Issuance refuses to overwrite either file. Use 1–64 lowercase ASCII letters, digits, dots, hyphens or underscores. The server name must be a valid DNS name. `localhost` also gets the IPv4 SAN `127.0.0.1`. Repeat `--dns NAME` or `--ip IPv4` for up to 16 additional names or addresses.
+- The default validity is 3,650 days for the CA and 30 days for a leaf. Set `--days` from 1 to 3650. Leaf validity ends no later than the CA's expiry.
+- `verify` checks validity, role, subject, issuer signature and key matching. `renew` accepts an expired leaf under a still-valid CA. It checks the old certificate and key, preserves the role, key and SANs, and replaces the certificate with a fresh serial number. Reload the service after renewal.
+
+### Try mutual TLS
+
+Start an OpenSSL test server on loopback. The uppercase `-Verify` option requires a client certificate.
+
+```sh
+openssl s_server -accept 127.0.0.1:8443 -tls1_3 -www -Verify 1 -verify_return_error -CAfile build/dev-ca/ca.pem -cert build/dev-ca/localhost.pem -key build/dev-ca/localhost.key
+```
+
+In a second terminal, send an authenticated request as `alice`.
+
+```sh
+./build/api-check https://localhost:8443/ --ca build/dev-ca/ca.pem --cert build/dev-ca/alice.pem --key build/dev-ca/alice.key --expect 200
+```
+
+The manager's `--json` output includes `status`, a Hindi `message` and, on success, `role` and `expires_at` in UTC. Exit codes are 0 for success, 1 for an invalid identity, 2 for CA or operational errors, and 3 for invalid arguments.
+
+Run `python tests/test_dev_cert.py` after building all apps. The tests use OpenSSL to check the certificate purposes and names. They also require a client certificate on a loopback HTTPS server and check that `api-check` can authenticate with the issued key pair. [Bhash source](apps/dev-cert/)

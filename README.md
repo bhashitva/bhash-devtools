@@ -2,12 +2,13 @@
 
 [English](README.en.md)
 
-चारों उपकरण Bhash में लिखे हैं और BhashOpenSSL का उपयोग करते हैं।
+पाँचों उपकरण Bhash में लिखे हैं और BhashOpenSSL का उपयोग करते हैं।
 
 - [प्रमाणपत्र प्रहरी](#प्रमाणपत्र-प्रहरी) से प्रमाणपत्रों की समाप्ति जाँचें।
 - [रिलीज़ मुहर](#रिलीज़-मुहर) से रिलीज़ फ़ाइल पर हस्ताक्षर करें और उन्हें सत्यापित करें।
 - [एपीआई जाँच](#एपीआई-जाँच) से HTTPS अनुरोध भेजें और उत्तर की जाँच करें।
 - [सुरक्षित साझा](#सुरक्षित-साझा) से पासवाक्य के साथ फ़ाइल एन्क्रिप्ट करें और खोलें।
+- [स्थानीय प्रमाणपत्र प्रबंधक](#स्थानीय-प्रमाणपत्र-प्रबंधक) से विकास के लिए TLS प्रमाणपत्र जारी करें और उनका नवीकरण करें।
 
 ## बनाएँ और चलाएँ
 
@@ -21,11 +22,12 @@ python build.py
 ./build/release-sign --help
 ./build/api-check --help
 ./build/secure-share --help
+./build/dev-cert --help
 ```
 
 Windows पर `.\build\api-check.exe --help` जैसे आदेश चलाएँ। केवल एक उपकरण बनाने के लिए `python build.py` के बाद उसका नाम दें, जैसे `python build.py api-check`।
 
-पहली बार बिल्ड करने पर स्क्रिप्ट Bhash 0.34.0 का JAR डाउनलोड करके उसका SHA-256 जाँचती है। यह BhashOpenSSL के [निर्धारित संस्करण](https://github.com/bhashitva/bhash-openssl/tree/d8b0f87df239db8289e7a16616e0f5e11b34ae51) को `.openssl/` में लाती है और उसके Bhash स्रोत के साथ चारों उपकरणों को कंपाइल करती है।
+पहली बार बिल्ड करने पर स्क्रिप्ट Bhash 0.34.0 का JAR डाउनलोड करके उसका SHA-256 जाँचती है। यह BhashOpenSSL के [निर्धारित संस्करण](https://github.com/bhashitva/bhash-openssl/tree/d8b0f87df239db8289e7a16616e0f5e11b34ae51) को `.openssl/` में लाती है और उसके Bhash स्रोत के साथ पाँचों उपकरणों को कंपाइल करती है।
 
 ## प्रमाणपत्र प्रहरी
 
@@ -105,6 +107,7 @@ openssl dgst -sha256 -verify public.pem -signature release.zip.sig release.zip
 
 - डिफ़ॉल्ट विधि GET है। `--data TEXT` या `--data-file FILE` देने पर POST चुना जाता है। `--method` से GET, HEAD, POST, PUT, PATCH या DELETE चुनें। हर अतिरिक्त शीर्षक के लिए `--header "Name: value"` दें।
 - `--ca` से विश्वसनीय CA का PEM बंडल दें। इसके बिना डिफ़ॉल्ट विश्वास भंडार इस्तेमाल होता है। `--name` से अपेक्षित DNS नाम, SNI और HTTP Host तय होते हैं।
+- mTLS के लिए `--cert FILE --key FILE` में क्लाइंट का PEM प्रमाणपत्र और निजी कुंजी साथ दें।
 - `localhost` और IP पते के अलावा DNS नामों के लिए `--dns IP:PORT` में अपना TCP DNS रिज़ॉल्वर दें। `--timeout` TCP, TLS और HTTP के लिए कुल समय सेकंड में तय करता है। डिफ़ॉल्ट 15 सेकंड है।
 - सामान्य मोड में HTTP शीर्षक और बॉडी stdout पर और हिंदी परिणाम stderr पर मिलता है। `--json` एक JSON पंक्ति देता है। `body_base64` से मूल बॉडी के बाइट वापस पाए जा सकते हैं।
 
@@ -157,3 +160,39 @@ openssl dgst -sha256 -verify public.pem -signature release.zip.sig release.zip
 | 3 | गलत आदेश या विकल्प |
 
 [Bhash स्रोत](apps/secure-share/share.bhash) देखें। फ़ाइल के बाइट और बदलाव की जाँच के लिए `python tests/test_secure_share.py` चलाएँ।
+
+## स्थानीय प्रमाणपत्र प्रबंधक
+
+`dev-cert` विकास के लिए निजी CA बनाता है। उससे सर्वर और क्लाइंट के लिए अलग-अलग TLS प्रमाणपत्र जारी करें। हर पहचान की अपनी RSA-2048 कुंजी होती है। अकेले प्रबंधक को बनाने के लिए `python build.py dev-cert` चलाएँ।
+
+### CA और प्रमाणपत्र बनाएँ
+
+```sh
+./build/dev-cert init --dir build/dev-ca
+./build/dev-cert server localhost --dir build/dev-ca --dns api.example.test
+./build/dev-cert client alice --dir build/dev-ca
+./build/dev-cert verify localhost --dir build/dev-ca --json
+./build/dev-cert renew localhost --dir build/dev-ca --days 60
+```
+
+`init` के लिए नया पथ दें। इसमें `ca.pem` और `ca.key` बनते हैं। हर पहचान के लिए `NAME.pem` और `NAME.key` बनते हैं। निजी कुंजियाँ बिना पासवर्ड के PEM में रहती हैं। केवल `ca.pem` को विश्वास के लिए दें और `ca.key` अपने पास रखें। सिस्टम के विश्वास भंडार में बदलाव नहीं होता।
+
+- नाम में 1–64 छोटे अंग्रेज़ी अक्षर, अंक, बिंदु, हाइफ़न या अंडरस्कोर रखें। सर्वर का नाम मान्य DNS नाम होना चाहिए। `localhost` के साथ `127.0.0.1` भी जुड़ता है। अतिरिक्त नाम या IPv4 पते के लिए `--dns` या `--ip` दोहरा सकते हैं।
+- CA की डिफ़ॉल्ट वैधता 3650 दिन और सर्वर या क्लाइंट की 30 दिन है। `--days` में 1 से 3650 दें। जारी प्रमाणपत्र CA से आगे वैध नहीं रहता।
+- `verify` समय, हस्ताक्षर, भूमिका, नाम और निजी कुंजी का मिलान जाँचता है। `renew` पुराने प्रमाणपत्र की जाँच करके उसी कुंजी और वैकल्पिक नामों के साथ नया क्रमांक देता है। समाप्त प्रमाणपत्र का भी नवीकरण होता है यदि CA अभी वैध है। नवीकरण के बाद सेवा को नया प्रमाणपत्र पढ़ाएँ।
+
+### mTLS का स्थानीय उदाहरण
+
+पहले टर्मिनल में OpenSSL का परीक्षण सर्वर चलाएँ। `-Verify 1` क्लाइंट प्रमाणपत्र अनिवार्य करता है।
+
+```sh
+openssl s_server -accept 127.0.0.1:8443 -tls1_3 -www -Verify 1 -verify_return_error -CAfile build/dev-ca/ca.pem -cert build/dev-ca/localhost.pem -key build/dev-ca/localhost.key
+```
+
+दूसरे टर्मिनल में एपीआई जाँच से `alice` के रूप में अनुरोध भेजें।
+
+```sh
+./build/api-check https://localhost:8443/ --ca build/dev-ca/ca.pem --cert build/dev-ca/alice.pem --key build/dev-ca/alice.key --expect 200
+```
+
+`--json` में स्थिति, भूमिका और UTC में समाप्ति का समय मिलता है। निकास कोड 0 सफलता, 1 पहचान की जाँच विफल, 2 CA या फ़ाइल की त्रुटि और 3 गलत विकल्प बताता है। [Bhash स्रोत](apps/dev-cert/) देखें और `python tests/test_dev_cert.py` से परीक्षण चलाएँ।

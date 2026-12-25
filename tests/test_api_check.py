@@ -154,7 +154,8 @@ class ApiCheckTests(unittest.TestCase):
                      (url, "--expect", "abc"), (url, "--timeout", "0"), (url, "--method", "TRACE"),
                      (url, "--header", "X-A: ok\r\nInjected: 1"), (url, "--header", "HOST: other"),
                      (url, "--header", "Content-Length: 20"), (url, "--data", "x", "--data-file", "a"),
-                     (url, "--method", "GET", "--data", "x"), (url, "--header")]:
+                     (url, "--method", "GET", "--data", "x"), (url, "--header"),
+                     (url, "--cert", "client.pem"), (url, "--key", "client.key")]:
             with self.subTest(args=args):
                 self.client(3, *args)
 

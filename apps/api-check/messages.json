@@ -1,5 +1,5 @@
 {
-  "एपीआईसहायता": "एपीआई जाँच — HTTPS पर HTTP/1.1 अनुरोध और उत्तर की जाँच\n\napi-check https://HOST[:PORT]/PATH [विकल्प]\n  --method GET|HEAD|POST|PUT|PATCH|DELETE\n  --header \"Name: value\"   अतिरिक्त शीर्षक (कई बार दे सकते हैं)\n  --data TEXT              अनुरोध का पाठ\n  --data-file FILE         अनुरोध की फ़ाइल (अधिकतम 1 MiB)\n  --expect CODE            अपेक्षित HTTP कोड (डिफ़ॉल्ट 2xx)\n  --contains TEXT          उत्तर में अपेक्षित पाठ\n  --ca FILE                विश्वसनीय CA का PEM बंडल\n  --dns IP:PORT            TCP DNS रिज़ॉल्वर\n  --name HOST              अपेक्षित DNS नाम, SNI और HTTP Host\n  --timeout SECONDS        TCP, TLS और HTTP के लिए 1–300 सेकंड (डिफ़ॉल्ट 15)\n  --json                   JSON परिणाम, बॉडी Base64 में\n  --help                   सहायता\n\nउदाहरण  api-check https://localhost:8443/health --ca ca.pem --expect 200\n",
+  "एपीआईसहायता": "एपीआई जाँच — HTTPS पर HTTP/1.1 अनुरोध और उत्तर की जाँच\n\napi-check https://HOST[:PORT]/PATH [विकल्प]\n  --method GET|HEAD|POST|PUT|PATCH|DELETE\n  --header \"Name: value\"   अतिरिक्त शीर्षक (कई बार दे सकते हैं)\n  --data TEXT              अनुरोध का पाठ\n  --data-file FILE         अनुरोध की फ़ाइल (अधिकतम 1 MiB)\n  --expect CODE            अपेक्षित HTTP कोड (डिफ़ॉल्ट 2xx)\n  --contains TEXT          उत्तर में अपेक्षित पाठ\n  --ca FILE                विश्वसनीय CA का PEM बंडल\n  --cert FILE --key FILE  mTLS के लिए क्लाइंट प्रमाणपत्र और निजी कुंजी\n  --dns IP:PORT            TCP DNS रिज़ॉल्वर\n  --name HOST              अपेक्षित DNS नाम, SNI और HTTP Host\n  --timeout SECONDS        TCP, TLS और HTTP के लिए 1–300 सेकंड (डिफ़ॉल्ट 15)\n  --json                   JSON परिणाम, बॉडी Base64 में\n  --help                   सहायता\n\nउदाहरण  api-check https://localhost:8443/health --ca ca.pem --expect 200\n",
   "एपीआईगलत": "गलत URL या विकल्प। सहायता के लिए api-check --help चलाएँ।\n",
   "एपीआईसहायताविकल्प": "--help",
   "एपीआईविधिविकल्प": "--method",
@@ -56,5 +56,8 @@
   "एपीआईजेसनआकार": ",\"body_bytes\":",
   "एपीआईजेसनबॉडी": ",\"body_base64\":\"",
   "एपीआईजेसनसंदेश": ",\"message\":\"",
-  "एपीआईजेसनअंत": "\"}\n"
+  "एपीआईजेसनअंत": "\"}\n",
+  "एपीआईप्रमाणविकल्प": "--cert",
+  "एपीआईकुंजीविकल्प": "--key",
+  "एपीआईपहचानत्रुटि": "क्लाइंट प्रमाणपत्र या निजी कुंजी नहीं पढ़ सके।"
 }
