@@ -1,4 +1,4 @@
-name: Certificate Watch
+name: Bhash Devtools
 
 on: [push, pull_request]
 
@@ -23,5 +23,7 @@ jobs:
           Join-Path $env:JAVA_HOME_21_X64 bin | Out-File -FilePath $env:GITHUB_PATH -Append
       - name: Build
         run: python build.py
-      - name: Test
+      - name: Test certificate watch
         run: python tests/test_watch.py
+      - name: Check release signatures with OpenSSL
+        run: python tests/test_release_sign.py

@@ -2,11 +2,12 @@
 
 [English](README.en.md)
 
-## प्रमाणपत्र प्रहरी
+दोनों उपकरण Bhash में लिखे हैं और BhashOpenSSL का उपयोग करते हैं।
 
-`cert-watch` एक ही आदेश में स्थानीय X.509 प्रमाणपत्र और TLS सर्वर जाँचता है। यह जारीकर्ता, UTC में समाप्ति का समय और बचे हुए दिन दिखाता है। किसी एक लक्ष्य की जाँच विफल होने पर भी बाकी लक्ष्य जाँचे जाते हैं।
+- [प्रमाणपत्र प्रहरी](#प्रमाणपत्र-प्रहरी) से प्रमाणपत्रों की समाप्ति जाँचें।
+- [रिलीज़ मुहर](#रिलीज़-मुहर) से रिलीज़ फ़ाइल पर हस्ताक्षर करें और उन्हें सत्यापित करें।
 
-### बनाएँ और चलाएँ
+## बनाएँ और चलाएँ
 
 Linux या Windows x86-64 पर Git, Python 3.9+ और JDK 17+ चाहिए। Linux पर Clang 18 और Windows पर LLVM (Clang, LLD) और Windows SDK भी चाहिए।
 
@@ -15,9 +16,16 @@ git clone https://github.com/bhashitva/bhash-devtools.git
 cd bhash-devtools
 python build.py
 ./build/cert-watch --help
+./build/release-sign --help
 ```
 
-Windows पर आखिरी आदेश की जगह `.\build\cert-watch.exe --help` चलाएँ। पहली बार बिल्ड करने पर स्क्रिप्ट Bhash 0.34.0 का JAR डाउनलोड करके उसका SHA-256 जाँचती है। यह BhashOpenSSL के [निर्धारित संस्करण](https://github.com/bhashitva/bhash-openssl/tree/d8b0f87df239db8289e7a16616e0f5e11b34ae51) को `.openssl/` में लाती है और उसके Bhash स्रोत के साथ प्रहरी को कंपाइल करती है।
+Windows पर `.\build\cert-watch.exe --help` और `.\build\release-sign.exe --help` चलाएँ। केवल एक उपकरण बनाने के लिए `python build.py cert-watch` या `python build.py release-sign` चलाएँ।
+
+पहली बार बिल्ड करने पर स्क्रिप्ट Bhash 0.34.0 का JAR डाउनलोड करके उसका SHA-256 जाँचती है। यह BhashOpenSSL के [निर्धारित संस्करण](https://github.com/bhashitva/bhash-openssl/tree/d8b0f87df239db8289e7a16616e0f5e11b34ae51) को `.openssl/` में लाती है और उसके Bhash स्रोत के साथ दोनों उपकरणों को कंपाइल करती है।
+
+## प्रमाणपत्र प्रहरी
+
+`cert-watch` एक ही आदेश में स्थानीय X.509 प्रमाणपत्र और TLS सर्वर जाँचता है। यह जारीकर्ता, UTC में समाप्ति का समय और बचे हुए दिन दिखाता है। किसी एक लक्ष्य की जाँच विफल होने पर भी बाकी लक्ष्य जाँचे जाते हैं।
 
 ### अपनी फ़ाइलें जाँचें
 
@@ -52,3 +60,29 @@ Windows पर आखिरी आदेश की जगह `.\build\cert-watch
 | 3 | आदेश के विकल्प गलत हैं |
 
 `--json` हर लक्ष्य के लिए एक JSON पंक्ति देता है। एकाधिक लक्ष्यों में सबसे बड़ा निकास कोड मिलता है। [अंग्रेज़ी निर्देशों](README.en.md) में JSON फ़ील्ड, बिल्ड विकल्प और परीक्षण दिए हैं।
+
+## रिलीज़ मुहर
+
+`release-sign` किसी भी फ़ाइल के बाइट पर SHA-256 से हस्ताक्षर करता है और उन्हें अलग बाइनरी फ़ाइल में लिखता है। कुंजी से हस्ताक्षर की विधि चुनी जाती है। RSA-2048 के लिए PKCS#1 v1.5 और P-256 के लिए ECDSA इस्तेमाल होता है।
+
+### हस्ताक्षर बनाएँ और जाँचें
+
+नई परीक्षण निर्देशिका में `release.zip` रखें और `release-sign` को अपने PATH में जोड़ें। उदाहरण में OpenSSL से परीक्षण कुंजी बनती है। निजी कुंजी अपने पास रखें।
+
+```sh
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out private.pem
+openssl pkey -in private.pem -pubout -out public.pem
+release-sign sign --key private.pem --out release.zip.sig release.zip
+release-sign verify --key public.pem --signature release.zip.sig release.zip
+openssl dgst -sha256 -verify public.pem -signature release.zip.sig release.zip
+```
+
+सफल जाँच पर OpenSSL `Verified OK` दिखाता है। RSA के लिए पहले आदेश में `-algorithm RSA -pkeyopt rsa_keygen_bits:2048` दें। जाँच करने वाले को प्रकाशक की सार्वजनिक कुंजी किसी विश्वसनीय माध्यम से मिलनी चाहिए।
+
+हस्ताक्षर बनाने के लिए बिना पासवर्ड की निजी कुंजी दें। कुंजी का डिफ़ॉल्ट प्रारूप PEM है। DER के लिए `--key-format DER` जोड़ें। `--out` में नया पथ दें। यदि फ़ाइल पहले से मौजूद है, तो आदेश विफल होता है और पुरानी फ़ाइल सुरक्षित रहती है।
+
+### स्वचालन
+
+`--json` से एक JSON पंक्ति मिलती है। `status` में `signed`, `verified`, `invalid` या `error` आता है। निकास कोड 0 सफलता, 1 अमान्य हस्ताक्षर, 2 कुंजी या फ़ाइल की त्रुटि और 3 गलत आदेश बताता है।
+
+[Bhash स्रोत](apps/release-sign/sign.bhash) में फ़ाइल पढ़ने और हस्ताक्षर करने का क्रम देखें। OpenSSL के साथ दोनों दिशाओं में जाँच के लिए `python tests/test_release_sign.py` चलाएँ।

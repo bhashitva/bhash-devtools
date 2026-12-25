@@ -1,4 +1,5 @@
-"""Build the native Bhash application against a pinned BhashOpenSSL source tree."""
+"""Build the native Bhash applications against a pinned BhashOpenSSL source tree."""
+import argparse
 import hashlib
 import json
 import os
@@ -10,7 +11,7 @@ import sys
 from urllib.request import urlretrieve
 
 ROOT = Path(__file__).resolve().parent
-APP = ROOT / "apps/cert-watch"
+APPS = {"cert-watch": "प्रहरीचलाओ", "release-sign": "मुहरचलाओ"}
 BUILD = ROOT / "build"
 LIB = ROOT / ".openssl"
 REVISION = "d8b0f87df239db8289e7a16616e0f5e11b34ae51"
@@ -39,11 +40,11 @@ def dependencies():
     return jar
 
 
-def messages():
+def messages(app):
     # The freestanding scalar backend uses byte buffers. Generate Bhash writers
     # from readable UTF-8 literals, returning the first byte after each string.
     lines = []
-    for name, value in json.loads((APP / "messages.json").read_text(encoding="utf-8")).items():
+    for name, value in json.loads((app / "messages.json").read_text(encoding="utf-8")).items():
         data = value.encode()
         lines.append(f"फलन {name}(स्थान: पूर्णांक) -> पूर्णांक {{")
         for offset in range(0, len(data), 8):
@@ -55,35 +56,37 @@ def messages():
                 word = int.from_bytes(chunk, "big")
                 lines.append(f"    पीकेस्थिर(स्थान + {offset + len(chunk)}, {len(chunk)}, {word});")
         lines.extend([f"    लौटाओ स्थान + {len(data)};", "}", ""])
-    path = BUILD / "messages.bhash"
+    path = BUILD / f"{app.name}-messages.bhash"
     path.write_text("\n".join(lines), encoding="utf-8")
     return path
 
 
-def compile_bhash(jar, windows):
+def compile_bhash(jar, windows, name):
+    app = ROOT / "apps" / name
+    entry = APPS[name]
     sources = []
     for manifest in ("library_sources.txt", "pki_sources.txt"):
         sources.extend(LIB / line for line in (LIB / "src" / manifest).read_text().splitlines() if line)
-    sources += [messages(), *sorted(APP.glob("*.bhash"))]
+    sources += [messages(app), *sorted(app.glob("*.bhash"))]
     target = []
     if windows:
         sources.extend(LIB / "src" / f"windows_{part}.bhash" for part in ("platform", "socket", "file"))
         # Reuse the upstream UTF-16 argv and trust-store startup with our own entry.
         startup = (LIB / "src/windows_start.bhash").read_text(encoding="utf-8")
-        startup = startup.replace("पीकेचलाई(गिनती, सूची)", "प्रहरीचलाओ(गिनती, सूची)")
-        path = BUILD / "windows_start.bhash"
+        startup = startup.replace("पीकेचलाई(गिनती, सूची)", f"{entry}(गिनती, सूची)")
+        path = BUILD / f"{name}-windows_start.bhash"
         path.write_text(startup, encoding="utf-8")
         sources.append(path)
         exports = LIB / "src/windows_pki_exports.txt"
         target = ["windows"]
     else:
-        exports = BUILD / "exports.txt"
-        exports.write_text("bhash_cli_main = प्रहरीचलाओ(पूर्णांक, पूर्णांक) -> पूर्णांक\n", encoding="utf-8")
+        exports = BUILD / f"{name}-exports.txt"
+        exports.write_text(f"bhash_cli_main = {entry}(पूर्णांक, पूर्णांक) -> पूर्णांक\n", encoding="utf-8")
     run("java", "-Dfile.encoding=UTF-8", "--class-path", jar, LIB / "tools/EmitStatic.java",
-        ",".join(str(path) for path in sources), exports, BUILD / "watch.ll", *target, cwd=LIB)
+        ",".join(str(path) for path in sources), exports, BUILD / f"{name}.ll", *target, cwd=LIB)
 
 
-def link(windows):
+def link(windows, name):
     if windows:
         llvm = Path(os.environ.get("BHASH_LLVM_BIN", r"C:\Program Files\LLVM\bin"))
         clang = llvm / "clang.exe"
@@ -97,23 +100,28 @@ def link(windows):
     else:
         clang = os.environ.get("CC", "clang-18")
         target = "x86_64-unknown-linux-gnu"
-    obj = BUILD / "watch.o"
+    obj = BUILD / f"{name}.o"
     run(clang, "--target=" + target, "-O2", "-ffunction-sections", "-mllvm",
-        "-disable-loop-idiom-all", "-c", BUILD / "watch.ll", "-o", obj)
+        "-disable-loop-idiom-all", "-c", BUILD / f"{name}.ll", "-o", obj)
     if windows:
         run(clang.with_name("lld-link.exe"), "/nodefaultlib", "/machine:x64", "/subsystem:console",
-            "/opt:ref", "/entry:bhash_windows_start", "/out:build/cert-watch.exe", obj,
+            "/opt:ref", "/entry:bhash_windows_start", f"/out:build/{name}.exe", obj,
             "/libpath:" + str(sdk), "kernel32.lib", "bcrypt.lib", "ws2_32.lib",
             "advapi32.lib", "crypt32.lib", "shell32.lib")
     else:
         run(clang, "--target=" + target, "-nostdlib", "-static", LIB / "tools/pki_start.S",
-            LIB / "tools/linux_syscall.S", obj, "-o", BUILD / "cert-watch")
+            LIB / "tools/linux_syscall.S", obj, "-o", BUILD / name)
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("app", nargs="?", choices=APPS, help="build one app (default: all)")
+    args = parser.parse_args()
     if sys.platform not in ("win32", "linux") or platform.machine().lower() not in ("amd64", "x86_64"):
         sys.exit("Requires Linux or Windows x86-64")
     BUILD.mkdir(exist_ok=True)
     windows = sys.platform == "win32"
-    compile_bhash(dependencies(), windows)
-    link(windows)
+    jar = dependencies()
+    for name in [args.app] if args.app else APPS:
+        compile_bhash(jar, windows, name)
+        link(windows, name)
