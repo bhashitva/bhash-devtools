@@ -31,7 +31,7 @@ python build.py
 
 Windows पर `.\build\api-check.exe --help` जैसे आदेश चलाएँ। केवल एक उपकरण बनाने के लिए `python build.py` के बाद उसका नाम दें, जैसे `python build.py api-check`।
 
-पहली बार बिल्ड करने पर स्क्रिप्ट Bhash 0.34.0 का JAR डाउनलोड करके उसका SHA-256 जाँचती है। यह BhashOpenSSL के [निर्धारित संस्करण](https://github.com/bhashitva/bhash-openssl/tree/fd5bedf507dcc62a4ec9865934bf082f1b37baf1) को `.openssl/` में लाती है और उसके Bhash स्रोत के साथ पाँचों उपकरणों को कंपाइल करती है।
+पहली बार बिल्ड करने पर स्क्रिप्ट Bhash 0.34.0 का JAR डाउनलोड करके उसका SHA-256 जाँचती है। यह BhashOpenSSL के [निर्धारित संस्करण](https://github.com/bhashitva/bhash-openssl/tree/ecc9ce2769e6f166b4498e3bcd7d515d577fe30c) को `.openssl/` में लाती है और उसके Bhash स्रोत के साथ पाँचों उपकरणों को कंपाइल करती है।
 
 ## प्रमाणपत्र प्रहरी
 

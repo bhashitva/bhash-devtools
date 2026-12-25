@@ -21,7 +21,8 @@ APPS = {
 NETWORK_APPS = ("cert-watch", "api-check")
 BUILD = ROOT / "build"
 LIB = ROOT / ".openssl"
-REVISION = "fd5bedf507dcc62a4ec9865934bf082f1b37baf1"
+REVISION = "ecc9ce2769e6f166b4498e3bcd7d515d577fe30c"
+PREVIOUS_REVISION = "d8b0f87df239db8289e7a16616e0f5e11b34ae51"
 COMPILER = "https://github.com/bhashitva/bhash/releases/download/bhash-0.34.0/bhash-compiler-0.34.0.jar"
 SHA256 = "8f8ac2799220962dd55eabb91758217dbcefbf3777faa687d13be6e53190799b"
 
@@ -33,12 +34,16 @@ def run(*args, cwd=ROOT):
 def dependencies():
     if not LIB.exists():
         run("git", "init", "-q", LIB)
+        head = None
+    else:
+        head = subprocess.check_output(["git", "-C", LIB, "rev-parse", "HEAD"], text=True).strip()
+        if head not in (REVISION, PREVIOUS_REVISION) or subprocess.check_output(
+                ["git", "-C", LIB, "status", "--porcelain"]):
+            sys.exit("Expected a clean .openssl checkout at " + REVISION)
+    if head != REVISION:
         run("git", "-C", LIB, "fetch", "--depth=1",
             "https://github.com/bhashitva/bhash-openssl.git", REVISION)
-        run("git", "-C", LIB, "checkout", "--detach", "FETCH_HEAD")
-    head = subprocess.check_output(["git", "-C", LIB, "rev-parse", "HEAD"], text=True)
-    if head.strip() != REVISION or subprocess.check_output(["git", "-C", LIB, "status", "--porcelain"]):
-        sys.exit("Expected a clean .openssl checkout at " + REVISION)
+        run("git", "-C", LIB, "checkout", "--detach", REVISION)
     jar = Path(os.environ.get("BHASH_COMPILER_JAR", ROOT / "compiler.jar")).resolve()
     if not jar.exists() and "BHASH_COMPILER_JAR" not in os.environ:
         urlretrieve(COMPILER, jar)
