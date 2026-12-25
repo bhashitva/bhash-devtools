@@ -15,13 +15,14 @@ python build.py
 ./build/cert-watch --help
 ./build/release-sign --help
 ./build/api-check --help
+./build/secure-share --help
 ```
 
 To build a single app, pass its name, for example `python build.py api-check`. On Windows use commands such as `.\build\api-check.exe --help`. For a UTF-8 console use `chcp 65001` first.
 
 The build fetches a clean checkout of [BhashOpenSSL d8b0f87](https://github.com/bhashitva/bhash-openssl/tree/d8b0f87df239db8289e7a16616e0f5e11b34ae51) into `.openssl/` and verifies the SHA-256 of the Bhash 0.34.0 compiler. Set `BHASH_COMPILER_JAR` to use a local copy. Set `CC` on Linux to override `clang-18`. Windows defaults to `C:\Program Files\LLVM\bin` and the newest installed Windows SDK. Override those paths with `BHASH_LLVM_BIN` and `BHASH_WINDOWS_SDK_UM_LIB`.
 
-The scalar backend uses byte buffers. The build generates Bhash functions for the UTF-8 strings in each application's `messages.json`. The pin matters because the applications use BhashOpenSSL's internal certificate, TLS and digest layouts.
+The scalar backend uses byte buffers. The build generates Bhash functions for the UTF-8 strings in each application's `messages.json`. The pin matters because the applications use BhashOpenSSL's internal certificate, TLS, digest and file-encryption routines.
 
 ## Certificate Watch · प्रमाणपत्र प्रहरी
 
@@ -124,3 +125,38 @@ By default stdout contains the HTTP status line, response headers and body with 
 | 3 | Invalid URL or arguments |
 
 Run `python tests/test_api_check.py` for the loopback HTTPS tests. They use the same OpenSSL fixture generator as Certificate Watch. See [request construction](apps/api-check/request.bhash), [response parsing](apps/api-check/response.bhash) and [checks and reporting](apps/api-check/api.bhash).
+
+## Secure Share · सुरक्षित साझा
+
+Use `python build.py secure-share` to build just this tool. The sender and recipient can use either Linux or Windows. For example, the sender can encrypt a ZIP file on Linux.
+
+```sh
+./build/secure-share encrypt report.zip --out report.bhgcm
+```
+
+Enter the passphrase twice at the hidden prompt. Send `report.bhgcm` and share the passphrase through a separate channel. The recipient can decrypt the file on Windows by entering the same passphrase once.
+
+```powershell
+.\build\secure-share.exe decrypt report.bhgcm --out received.zip
+```
+
+Both commands require a new destination. The app writes a private temporary file in the destination directory and publishes it under the requested name only after the operation succeeds. Decryption checks the authentication tag before publication. A wrong passphrase or a modified file leaves the destination absent. Existing files are preserved.
+
+For automation, use `--pass-file FILE` with a private file containing the passphrase on its first line. It accepts 1–1023 bytes and strips a trailing line ending. The CLI accepts passphrases through the terminal or a file.
+
+```sh
+./build/secure-share encrypt report.zip --out report.bhgcm --pass-file private.txt --json
+```
+
+The [BhashOpenSSL BHGCM001 format](https://github.com/bhashitva/bhash-openssl/blob/d8b0f87df239db8289e7a16616e0f5e11b34ae51/README.md#encrypting-files) uses AES-256-GCM and PBKDF2-HMAC-SHA256. Each encryption uses 600,000 iterations, a fresh 16-byte salt and a fresh 12-byte nonce. The 40-byte authenticated header and 16-byte tag add 56 bytes to the input size. The [Bhash implementation](apps/secure-share/share.bhash) streams the input in 16 KiB blocks.
+
+`--json` returns a single UTF-8 object containing `status` (`encrypted`, `decrypted` or `error`), `format` and a Hindi `message`. Invalid arguments produce a usage diagnostic on stderr.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | File published or help displayed |
+| 1 | Decryption failed. Check the passphrase, file format and integrity. |
+| 2 | Passphrase input, confirmation, file access, encryption or publication failed |
+| 3 | Invalid arguments |
+
+Run `python tests/test_secure_share.py` after building. The suite covers round trips, a known-answer fixture, tampering, wrong passphrases and existing destinations. CI also encrypts a public test payload on each operating system and compares the decrypted bytes on the other.

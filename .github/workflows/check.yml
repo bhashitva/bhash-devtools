@@ -29,3 +29,41 @@ jobs:
         run: python tests/test_release_sign.py
       - name: Test HTTPS API checks
         run: python tests/test_api_check.py
+      - name: Test secure file sharing
+        run: python tests/test_secure_share.py
+      - name: Create encrypted exchange fixture
+        run: python tests/share_exchange.py create
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: share-${{ matrix.os }}
+          path: build/exchange.bhgcm
+          if-no-files-found: error
+          retention-days: 1
+
+  exchange:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            sender: ubuntu-24.04
+          - os: ubuntu-24.04
+            sender: windows-2022
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Select JDK 21
+        shell: pwsh
+        run: |
+          Join-Path $env:JAVA_HOME_21_X64 bin | Out-File -FilePath $env:GITHUB_PATH -Append
+      - run: python build.py secure-share
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: share-${{ matrix.sender }}
+          path: build
+      - name: Decrypt and compare the file from ${{ matrix.sender }}
+        run: python tests/share_exchange.py verify

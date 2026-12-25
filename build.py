@@ -11,7 +11,12 @@ import sys
 from urllib.request import urlretrieve
 
 ROOT = Path(__file__).resolve().parent
-APPS = {"cert-watch": "प्रहरीचलाओ", "release-sign": "मुहरचलाओ", "api-check": "एपीआईचलाओ"}
+APPS = {
+    "cert-watch": "प्रहरीचलाओ",
+    "release-sign": "मुहरचलाओ",
+    "api-check": "एपीआईचलाओ",
+    "secure-share": "साझाचलाओ",
+}
 BUILD = ROOT / "build"
 LIB = ROOT / ".openssl"
 REVISION = "d8b0f87df239db8289e7a16616e0f5e11b34ae51"
@@ -69,6 +74,8 @@ def compile_bhash(jar, windows, name):
         sources.extend(LIB / line for line in (LIB / "src" / manifest).read_text().splitlines() if line)
     if name in ("cert-watch", "api-check"):
         sources.append(ROOT / "apps/shared/tls.bhash")
+    if name == "secure-share":
+        sources.append(app / "platform" / ("windows.bhash" if windows else "linux.bhash"))
     sources += [messages(app), *sorted(app.glob("*.bhash"))]
     target = []
     if windows:
