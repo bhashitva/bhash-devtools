@@ -4,7 +4,11 @@
 
 Native Bhash command-line tools built with BhashOpenSSL. The executables run without a JVM, Python or an external OpenSSL installation.
 
-## Build
+## Download
+
+Get the [latest Windows or Linux x86-64 archive](https://github.com/bhashitva/bhash-devtools/releases/latest). Extract it and open `QUICKSTART.md` for examples. Both archives contain all five executables.
+
+## Build from source
 
 Use Linux or Windows x86-64 with Git, Python 3.9+ and JDK 17+. Install Clang 18 on Linux, or LLVM with Clang and LLD plus the Windows SDK on Windows.
 
