@@ -11,6 +11,8 @@ import tempfile
 import threading
 import unittest
 
+from tls_fixture import create_test_chain
+
 ROOT = Path(__file__).resolve().parents[1]
 WATCH = ROOT / "build" / ("cert-watch.exe" if sys.platform == "win32" else "cert-watch")
 PKI = os.environ.get("CERT_WATCH_PKI", "openssl")
@@ -23,19 +25,7 @@ class WatchTests(unittest.TestCase):
         cls.addClassCleanup(directory.cleanup)
         cls.folder = Path(directory.name)
 
-        def pki(*args):
-            subprocess.run([PKI, *args], cwd=cls.folder, check=True, capture_output=True)
-
-        pki("genrsa", "-out", "ca.key", "2048")
-        pki("req", "-x509", "-new", "-key", "ca.key", "-sha256", "-days", "90",
-            "-subj", "/CN=TestCA", "-out", "ca.pem")
-        pki("genrsa", "-out", "server.key", "2048")
-        pki("req", "-new", "-key", "server.key", "-subj", "/CN=localhost", "-out", "server.csr")
-        (cls.folder / "server.ext").write_bytes(
-            b"basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n"
-            b"extendedKeyUsage=serverAuth\nsubjectAltName=DNS:localhost,IP:127.0.0.1\n")
-        pki("x509", "-req", "-in", "server.csr", "-CA", "ca.pem", "-CAkey", "ca.key",
-            "-CAcreateserial", "-out", "server.pem", "-days", "12", "-sha256", "-extfile", "server.ext")
+        create_test_chain(cls.folder, PKI)
         pem = (cls.folder / "server.pem").read_text()
         (cls.folder / "server.der").write_bytes(ssl.PEM_cert_to_DER_cert(pem))
 

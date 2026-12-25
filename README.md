@@ -2,10 +2,11 @@
 
 [English](README.en.md)
 
-दोनों उपकरण Bhash में लिखे हैं और BhashOpenSSL का उपयोग करते हैं।
+तीनों उपकरण Bhash में लिखे हैं और BhashOpenSSL का उपयोग करते हैं।
 
 - [प्रमाणपत्र प्रहरी](#प्रमाणपत्र-प्रहरी) से प्रमाणपत्रों की समाप्ति जाँचें।
 - [रिलीज़ मुहर](#रिलीज़-मुहर) से रिलीज़ फ़ाइल पर हस्ताक्षर करें और उन्हें सत्यापित करें।
+- [एपीआई जाँच](#एपीआई-जाँच) से HTTPS अनुरोध भेजें और उत्तर की जाँच करें।
 
 ## बनाएँ और चलाएँ
 
@@ -17,11 +18,12 @@ cd bhash-devtools
 python build.py
 ./build/cert-watch --help
 ./build/release-sign --help
+./build/api-check --help
 ```
 
-Windows पर `.\build\cert-watch.exe --help` और `.\build\release-sign.exe --help` चलाएँ। केवल एक उपकरण बनाने के लिए `python build.py cert-watch` या `python build.py release-sign` चलाएँ।
+Windows पर `.\build\api-check.exe --help` जैसे आदेश चलाएँ। केवल एक उपकरण बनाने के लिए `python build.py` के बाद उसका नाम दें, जैसे `python build.py api-check`।
 
-पहली बार बिल्ड करने पर स्क्रिप्ट Bhash 0.34.0 का JAR डाउनलोड करके उसका SHA-256 जाँचती है। यह BhashOpenSSL के [निर्धारित संस्करण](https://github.com/bhashitva/bhash-openssl/tree/d8b0f87df239db8289e7a16616e0f5e11b34ae51) को `.openssl/` में लाती है और उसके Bhash स्रोत के साथ दोनों उपकरणों को कंपाइल करती है।
+पहली बार बिल्ड करने पर स्क्रिप्ट Bhash 0.34.0 का JAR डाउनलोड करके उसका SHA-256 जाँचती है। यह BhashOpenSSL के [निर्धारित संस्करण](https://github.com/bhashitva/bhash-openssl/tree/d8b0f87df239db8289e7a16616e0f5e11b34ae51) को `.openssl/` में लाती है और उसके Bhash स्रोत के साथ तीनों उपकरणों को कंपाइल करती है।
 
 ## प्रमाणपत्र प्रहरी
 
@@ -86,3 +88,31 @@ openssl dgst -sha256 -verify public.pem -signature release.zip.sig release.zip
 `--json` से एक JSON पंक्ति मिलती है। `status` में `signed`, `verified`, `invalid` या `error` आता है। निकास कोड 0 सफलता, 1 अमान्य हस्ताक्षर, 2 कुंजी या फ़ाइल की त्रुटि और 3 गलत आदेश बताता है।
 
 [Bhash स्रोत](apps/release-sign/sign.bhash) में फ़ाइल पढ़ने और हस्ताक्षर करने का क्रम देखें। OpenSSL के साथ दोनों दिशाओं में जाँच के लिए `python tests/test_release_sign.py` चलाएँ।
+
+## एपीआई जाँच
+
+`api-check` एक HTTPS अनुरोध भेजता है। BhashOpenSSL पहले TLS 1.3 में प्रमाणपत्र की शृंखला और सर्वर का नाम या IP जाँचता है। फिर उपकरण HTTP/1.1 का उत्तर पढ़ता है और आपकी शर्तें जाँचता है।
+
+```sh
+./build/api-check https://localhost:8443/health --ca ca.pem --expect 200 --contains ready
+./build/api-check https://localhost:8443/items --ca ca.pem --header "Content-Type: application/json" --data-file item.json --expect 201 --json
+./build/api-check https://127.0.0.1:8443/health --ca ca.pem --name api.example.test
+```
+
+पहले उदाहरण में उत्तर का कोड 200 होना चाहिए और बॉडी में `ready` मिलना चाहिए। `--expect` के बिना कोई भी 2xx कोड सफल माना जाता है। `--contains` में बड़े और छोटे अक्षरों का अंतर मायने रखता है।
+
+- डिफ़ॉल्ट विधि GET है। `--data TEXT` या `--data-file FILE` देने पर POST चुना जाता है। `--method` से GET, HEAD, POST, PUT, PATCH या DELETE चुनें। हर अतिरिक्त शीर्षक के लिए `--header "Name: value"` दें।
+- `--ca` से विश्वसनीय CA का PEM बंडल दें। इसके बिना डिफ़ॉल्ट विश्वास भंडार इस्तेमाल होता है। `--name` से अपेक्षित DNS नाम, SNI और HTTP Host तय होते हैं।
+- `localhost` और IP पते के अलावा DNS नामों के लिए `--dns IP:PORT` में अपना TCP DNS रिज़ॉल्वर दें। `--timeout` TCP, TLS और HTTP के लिए कुल समय सेकंड में तय करता है। डिफ़ॉल्ट 15 सेकंड है।
+- सामान्य मोड में HTTP शीर्षक और बॉडी stdout पर और हिंदी परिणाम stderr पर मिलता है। `--json` एक JSON पंक्ति देता है। `body_base64` से मूल बॉडी के बाइट वापस पाए जा सकते हैं।
+
+अनुरोध और उत्तर की बॉडी की सीमा 1 MiB है। हर आदेश में एक अनुरोध भेजा जाता है। रीडायरेक्ट का कोड भी उसी उत्तर के रूप में मिलता है।
+
+| निकास कोड | मतलब |
+| --- | --- |
+| 0 | जाँच सफल या सहायता दिखाई गई |
+| 1 | HTTP कोड या बॉडी अपेक्षा से अलग |
+| 2 | फ़ाइल, नेटवर्क, TLS, समय सीमा या HTTP उत्तर में त्रुटि |
+| 3 | गलत URL या विकल्प |
+
+[अनुरोध बनाने का Bhash स्रोत](apps/api-check/request.bhash) और [उत्तर पढ़ने का स्रोत](apps/api-check/response.bhash) देखें। स्थानीय HTTPS सर्वर के साथ परीक्षण के लिए `python tests/test_api_check.py` चलाएँ।

@@ -27,3 +27,5 @@ jobs:
         run: python tests/test_watch.py
       - name: Check release signatures with OpenSSL
         run: python tests/test_release_sign.py
+      - name: Test HTTPS API checks
+        run: python tests/test_api_check.py

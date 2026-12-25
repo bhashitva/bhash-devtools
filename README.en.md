@@ -14,9 +14,10 @@ cd bhash-devtools
 python build.py
 ./build/cert-watch --help
 ./build/release-sign --help
+./build/api-check --help
 ```
 
-To build a single app, run `python build.py cert-watch` or `python build.py release-sign`. On Windows run `.\build\cert-watch.exe --help` and `.\build\release-sign.exe --help`. For a UTF-8 console use `chcp 65001` first.
+To build a single app, pass its name, for example `python build.py api-check`. On Windows use commands such as `.\build\api-check.exe --help`. For a UTF-8 console use `chcp 65001` first.
 
 The build fetches a clean checkout of [BhashOpenSSL d8b0f87](https://github.com/bhashitva/bhash-openssl/tree/d8b0f87df239db8289e7a16616e0f5e11b34ae51) into `.openssl/` and verifies the SHA-256 of the Bhash 0.34.0 compiler. Set `BHASH_COMPILER_JAR` to use a local copy. Set `CC` on Linux to override `clang-18`. Windows defaults to `C:\Program Files\LLVM\bin` and the newest installed Windows SDK. Override those paths with `BHASH_LLVM_BIN` and `BHASH_WINDOWS_SDK_UM_LIB`.
 
@@ -97,3 +98,29 @@ Add `--json` to either command for a single UTF-8 JSON object with `status` and 
 | 3 | Invalid arguments, with usage diagnostics on stderr |
 
 Run `python tests/test_release_sign.py` to generate temporary keys, verify both algorithms with OpenSSL, check the reverse direction and reject a one-byte change. Set `RELEASE_SIGN_OPENSSL` to the OpenSSL executable path if it is outside your PATH.
+
+## API Check · एपीआई जाँच
+
+Send one HTTP/1.1 request over verified TLS 1.3 and check the response in a script or release pipeline. The [shared Bhash TLS client](apps/shared/tls.bhash) verifies the server certificate chain and identity before sending HTTP data.
+
+```sh
+./build/api-check https://localhost:8443/health --ca ca.pem --expect 200 --contains ready
+./build/api-check https://localhost:8443/items --ca ca.pem --header "Content-Type: application/json" --data-file item.json --expect 201 --json
+./build/api-check https://127.0.0.1:8443/health --ca ca.pem --name api.example.test
+```
+
+- Use an HTTPS URL with an ASCII, percent-encoded path and optional query. The default port is 443. For DNS names other than `localhost`, supply a TCP resolver with `--dns IP:PORT`. Use `--ca FILE` for a PEM trust bundle or the BhashOpenSSL default trust store. `--name HOST` sets the expected DNS name, SNI and HTTP Host for a connection to a specific address.
+- The default method is GET. `--data TEXT` or `--data-file FILE` selects POST unless you specify `--method`. Supported methods are GET, HEAD, POST, PUT, PATCH and DELETE. Repeat `--header "Name: value"` for extra headers. The client manages Host and framing headers.
+- The default success condition is any 2xx status. `--expect CODE` sets one expected status from 200 to 599. `--contains TEXT` adds a case-sensitive byte match on the response body. Redirects are returned as received.
+- The TCP, TLS and HTTP exchange has a shared 15-second deadline. Set `--timeout SECONDS` from 1 to 300. DNS resolution uses the library's separate timeout. Request and decoded response bodies are limited to 1 MiB each. The client handles Content-Length, chunked transfer and bodies terminated by TLS close_notify.
+
+By default stdout contains the HTTP status line, response headers and body with any chunk framing removed. Stderr carries the Hindi diagnostic. For machine-readable output, `--json` emits one object with `status`, `elapsed_ms` and `message`. Completed responses also include `http_status`, `body_bytes` and `body_base64` for binary-safe inspection.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | `ok` or help displayed |
+| 1 | `failed` status or body assertion |
+| 2 | `error` during file access, connection, TLS, timeout or HTTP parsing |
+| 3 | Invalid URL or arguments |
+
+Run `python tests/test_api_check.py` for the loopback HTTPS tests. They use the same OpenSSL fixture generator as Certificate Watch. See [request construction](apps/api-check/request.bhash), [response parsing](apps/api-check/response.bhash) and [checks and reporting](apps/api-check/api.bhash).
