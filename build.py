@@ -1,0 +1,119 @@
+"""Build the native Bhash application against a pinned BhashOpenSSL source tree."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+from urllib.request import urlretrieve
+
+ROOT = Path(__file__).resolve().parent
+APP = ROOT / "apps/cert-watch"
+BUILD = ROOT / "build"
+LIB = ROOT / ".openssl"
+REVISION = "d8b0f87df239db8289e7a16616e0f5e11b34ae51"
+COMPILER = "https://github.com/bhashitva/bhash/releases/download/bhash-0.34.0/bhash-compiler-0.34.0.jar"
+SHA256 = "8f8ac2799220962dd55eabb91758217dbcefbf3777faa687d13be6e53190799b"
+
+
+def run(*args, cwd=ROOT):
+    subprocess.run(args, cwd=cwd, check=True)
+
+
+def dependencies():
+    if not LIB.exists():
+        run("git", "init", "-q", LIB)
+        run("git", "-C", LIB, "fetch", "--depth=1",
+            "https://github.com/bhashitva/bhash-openssl.git", REVISION)
+        run("git", "-C", LIB, "checkout", "--detach", "FETCH_HEAD")
+    head = subprocess.check_output(["git", "-C", LIB, "rev-parse", "HEAD"], text=True)
+    if head.strip() != REVISION or subprocess.check_output(["git", "-C", LIB, "status", "--porcelain"]):
+        sys.exit("Expected a clean .openssl checkout at " + REVISION)
+    jar = Path(os.environ.get("BHASH_COMPILER_JAR", ROOT / "compiler.jar")).resolve()
+    if not jar.exists() and "BHASH_COMPILER_JAR" not in os.environ:
+        urlretrieve(COMPILER, jar)
+    if hashlib.sha256(jar.read_bytes()).hexdigest() != SHA256:
+        sys.exit("Expected the Bhash 0.34.0 release JAR. Check " + str(jar))
+    return jar
+
+
+def messages():
+    # The freestanding scalar backend uses byte buffers. Generate Bhash writers
+    # from readable UTF-8 literals, returning the first byte after each string.
+    lines = []
+    for name, value in json.loads((APP / "messages.json").read_text(encoding="utf-8")).items():
+        data = value.encode()
+        lines.append(f"फलन {name}(स्थान: पूर्णांक) -> पूर्णांक {{")
+        for offset in range(0, len(data), 8):
+            chunk = data[offset:offset + 8]
+            if len(chunk) == 8:
+                word = int.from_bytes(chunk, "little", signed=True)
+                lines.append(f"    शब्दलिखो(स्थान + {offset}, {word});")
+            else:
+                word = int.from_bytes(chunk, "big")
+                lines.append(f"    पीकेस्थिर(स्थान + {offset + len(chunk)}, {len(chunk)}, {word});")
+        lines.extend([f"    लौटाओ स्थान + {len(data)};", "}", ""])
+    path = BUILD / "messages.bhash"
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return path
+
+
+def compile_bhash(jar, windows):
+    sources = []
+    for manifest in ("library_sources.txt", "pki_sources.txt"):
+        sources.extend(LIB / line for line in (LIB / "src" / manifest).read_text().splitlines() if line)
+    sources += [messages(), *sorted(APP.glob("*.bhash"))]
+    target = []
+    if windows:
+        sources.extend(LIB / "src" / f"windows_{part}.bhash" for part in ("platform", "socket", "file"))
+        # Reuse the upstream UTF-16 argv and trust-store startup with our own entry.
+        startup = (LIB / "src/windows_start.bhash").read_text(encoding="utf-8")
+        startup = startup.replace("पीकेचलाई(गिनती, सूची)", "प्रहरीचलाओ(गिनती, सूची)")
+        path = BUILD / "windows_start.bhash"
+        path.write_text(startup, encoding="utf-8")
+        sources.append(path)
+        exports = LIB / "src/windows_pki_exports.txt"
+        target = ["windows"]
+    else:
+        exports = BUILD / "exports.txt"
+        exports.write_text("bhash_cli_main = प्रहरीचलाओ(पूर्णांक, पूर्णांक) -> पूर्णांक\n", encoding="utf-8")
+    run("java", "-Dfile.encoding=UTF-8", "--class-path", jar, LIB / "tools/EmitStatic.java",
+        ",".join(str(path) for path in sources), exports, BUILD / "watch.ll", *target, cwd=LIB)
+
+
+def link(windows):
+    if windows:
+        llvm = Path(os.environ.get("BHASH_LLVM_BIN", r"C:\Program Files\LLVM\bin"))
+        clang = llvm / "clang.exe"
+        if not clang.exists():
+            clang = Path(shutil.which("clang.exe"))
+        sdk = os.environ.get("BHASH_WINDOWS_SDK_UM_LIB")
+        if not sdk:
+            kits = Path(os.environ["ProgramFiles(x86)"]) / "Windows Kits/10/Lib"
+            sdk = max(kits.glob("*/um/x64/kernel32.lib")).parent
+        target = "x86_64-pc-windows-msvc"
+    else:
+        clang = os.environ.get("CC", "clang-18")
+        target = "x86_64-unknown-linux-gnu"
+    obj = BUILD / "watch.o"
+    run(clang, "--target=" + target, "-O2", "-ffunction-sections", "-mllvm",
+        "-disable-loop-idiom-all", "-c", BUILD / "watch.ll", "-o", obj)
+    if windows:
+        run(clang.with_name("lld-link.exe"), "/nodefaultlib", "/machine:x64", "/subsystem:console",
+            "/opt:ref", "/entry:bhash_windows_start", "/out:build/cert-watch.exe", obj,
+            "/libpath:" + str(sdk), "kernel32.lib", "bcrypt.lib", "ws2_32.lib",
+            "advapi32.lib", "crypt32.lib", "shell32.lib")
+    else:
+        run(clang, "--target=" + target, "-nostdlib", "-static", LIB / "tools/pki_start.S",
+            LIB / "tools/linux_syscall.S", obj, "-o", BUILD / "cert-watch")
+
+
+if __name__ == "__main__":
+    if sys.platform not in ("win32", "linux") or platform.machine().lower() not in ("amd64", "x86_64"):
+        sys.exit("Requires Linux or Windows x86-64")
+    BUILD.mkdir(exist_ok=True)
+    windows = sys.platform == "win32"
+    compile_bhash(dependencies(), windows)
+    link(windows)
