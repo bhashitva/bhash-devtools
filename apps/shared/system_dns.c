@@ -2,6 +2,7 @@
  * BhashOpenSSL's TCP endpoint stores a network-order address, followed by a
  * native uint16_t port, a family marker (4 or 6), and an IPv6 scope ID.
  */
+#include <stddef.h>
 #include <stdint.h>
 #ifdef _WIN32
 #include <winsock2.h>
