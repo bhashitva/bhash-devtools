@@ -70,8 +70,12 @@ class ReleaseSignTests(unittest.TestCase):
         self.run_signer(0, "sign", "--key-format", "DER", "--key", "ec.der", "--out", "मुहर.sig", artifact)
         self.assertIn("हस्ताक्षर सही है", self.run_signer(
             0, "verify", "--key-format", "DER", "--key", "public.der", "--signature", "मुहर.sig", artifact))
+        # Some Windows OpenSSL builds convert Unicode arguments to the ANSI code page.
+        # Keep the exact files produced above and change only their names for OpenSSL.
+        (self.folder / "मुहर.sig").rename(self.folder / "empty.sig")
+        (self.folder / artifact).rename(self.folder / "empty.bin")
         self.assertIn("Verified OK", self.openssl(
-            "dgst", "-sha256", "-verify", "ec.pub", "-signature", "मुहर.sig", artifact))
+            "dgst", "-sha256", "-verify", "ec.pub", "-signature", "empty.sig", "empty.bin"))
 
     def test_reject_invalid_signatures(self):
         (self.folder / "input").write_bytes(b"data")
